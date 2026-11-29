@@ -260,6 +260,7 @@ fixtures/replay/latest.json
 
 These files are ignored by Git. They retain source links, timestamps, and input hashes.
 Replay verifies its schema, taxonomy/prompt versions, source hashes, and evidence before use.
+See the [fixture format reference](docs/fixtures.md) for fields, examples, and load checks.
 
 **Public does not mean safe to send or licensed for redistribution.** Inspect issue text for accidental
 secrets or personal information before submitting it to OpenAI. Keep downloaded snapshots local unless
