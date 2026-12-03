@@ -122,7 +122,7 @@ recordings produce a visible error. Unit-test fixtures are synthetic and are not
 
 ## Using the library
 
-How a dashboard request flows through the `demo`, `core` and `cli` modules to the model provider:
+How the dashboard (`demo`) and the command line (`cli`) reach the model provider through `core`:
 
 ```mermaid
 flowchart LR
@@ -131,7 +131,7 @@ flowchart LR
     Main["Main (local HTTP)"] --> RunService
     RunService --> GitHubSource
     RunService --> SnapshotStore
-    ReliableClient
+    ReliableClient["LLM4S ReliableClient"]
   end
   subgraph cli
     Cli
@@ -142,8 +142,8 @@ flowchart LR
   Browser --> Main
   RunService --> Triage
   Cli --> Triage
-  Triage --> ReliableClient --> LLMClient["LLM4S LLMClient"]
-  Triage -. "cli: direct" .-> LLMClient
+  Triage -- "demo: wrapped client" --> ReliableClient --> LLMClient["LLM4S LLMClient"]
+  Triage -. "cli: plain client" .-> LLMClient
   LLMClient --> Provider(["OpenAI / Anthropic / Gemini / Ollama"])
 ```
 
