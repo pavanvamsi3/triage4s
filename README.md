@@ -122,6 +122,31 @@ recordings produce a visible error. Unit-test fixtures are synthetic and are not
 
 ## Using the library
 
+How the dashboard (`demo`) and the command line (`cli`) reach the model provider through `core`:
+
+```mermaid
+flowchart LR
+  Browser([Browser])
+  subgraph demo
+    Main["Main (local HTTP)"] --> RunService
+    RunService --> GitHubSource
+    RunService --> SnapshotStore
+    ReliableClient["LLM4S ReliableClient"]
+  end
+  subgraph cli
+    Cli
+  end
+  subgraph core
+    Triage -- "checks input, decodes result" --> Validation
+  end
+  Browser --> Main
+  RunService --> Triage
+  Cli --> Triage
+  Triage -- "demo: wrapped client" --> ReliableClient --> LLMClient["LLM4S LLMClient"]
+  Triage -. "cli: plain client" .-> LLMClient
+  LLMClient --> Provider(["OpenAI / Anthropic / Gemini / Ollama"])
+```
+
 The reusable code lives in `modules/core`; the GitHub adapter and server live in `modules/demo`.
 This project has not been published to Maven Central. For local experimentation:
 
