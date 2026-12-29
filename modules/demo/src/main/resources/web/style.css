@@ -108,6 +108,7 @@ select { border: 1px solid #cbd8dd; background: white; border-radius: 6px; paddi
 .detail-topline { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; color: var(--muted); font-size: 11px; margin-bottom: 10px; }
 .detail-topline a { margin-left: auto; font-weight: 600; }
 .detail-title { font-size: 20px; letter-spacing: -.4px; line-height: 1.4; overflow-wrap: anywhere; }
+.detail-length { margin-top: 8px; font-size: 11px; }
 .existing-labels { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 14px; font-size: 11px; color: var(--muted); }
 .existing-labels .badge { border: 1px solid #d9e2e7; background: #f7f9fa; color: #5d6d76; }
 .prediction { margin-top: 20px; padding: 16px; border: 1px solid #cbe5dc; border-radius: 8px; background: #f6fbf9; }
