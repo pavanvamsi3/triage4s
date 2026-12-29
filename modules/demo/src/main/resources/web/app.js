@@ -2,6 +2,8 @@
 
 (() => {
   const $ = (id) => document.getElementById(id);
+  // Keep in sync with Validation.MaxInputCharacters in the core library.
+  const MAX_INPUT_CHARACTERS = 20000;
   const state = {
     config: null, mode: "live", loaded: false, issues: [], selected: new Set(),
     activeId: null, results: new Map(), run: null, busy: false, pollTimer: null,
@@ -234,7 +236,13 @@
     labels.append(node("span", "", "Existing GitHub labels · not AI predictions:"));
     if (issue.labels?.length) issue.labels.forEach((label) => labels.append(node("span", "badge", label)));
     else labels.append(node("span", "", "None"));
-    content.append(topline, title, labels);
+    const characterCount = (issue.input.title ?? "").length + (issue.input.body ?? "").length;
+    const overLimit = characterCount > MAX_INPUT_CHARACTERS;
+    const nearLimit = characterCount > 18000;
+    const countLabel = `${characterCount.toLocaleString("en-US")} / ${MAX_INPUT_CHARACTERS.toLocaleString("en-US")} characters`;
+    const lengthBadge = node("p", `detail-length badge${overLimit ? " error" : nearLimit ? " needs-review" : ""}`,
+      countLabel + (overLimit ? " · Over limit" : nearLimit ? " · Near limit" : ""));
+    content.append(topline, title, lengthBadge, labels);
 
     if (result) {
       const prediction = node("section", "prediction");
