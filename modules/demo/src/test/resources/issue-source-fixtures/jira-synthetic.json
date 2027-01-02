@@ -1,0 +1,32 @@
+{
+  "issues": [
+    {
+      "id": "10007",
+      "key": "DEMO-7",
+      "fields": {
+        "summary": "Synthetic CLI crash",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {"type":"paragraph","content":[{"type":"text","text":"Launcher fails."}]},
+            {"type":"paragraph","content":[{"type":"text","text":"Unicode 😀"}]}
+          ]
+        },
+        "status": {"statusCategory":{"key":"indeterminate"}},
+        "labels": ["bug", "synthetic"]
+      }
+    },
+    {
+      "id": "10008",
+      "key": "DEMO-8",
+      "fields": {
+        "summary": "Synthetic documentation",
+        "description": null,
+        "status": {"statusCategory":{"key":"done"}},
+        "labels": []
+      }
+    }
+  ],
+  "isLast": true
+}
