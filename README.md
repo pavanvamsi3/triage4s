@@ -284,6 +284,9 @@ OpenAI or manufacture a benchmark. Existing GitHub labels are not ground truth.
 5. Run and record the matching subset, then evaluate it. Record the other subset separately if needed;
    only the latest recording is loaded by the command.
 
+For an offline Scala review/export API and a synthetic example, see
+[Human annotation export](docs/human-annotation-export.md).
+
 Annotation format is a JSON array, using uPickle's optional-value encoding:
 
 ```json
@@ -291,8 +294,8 @@ Annotation format is a JSON array, using uPickle's optional-value encoding:
   {
     "id": "ISSUE_NUMBER",
     "inputHash": "COPY_HASH_FROM_SAVED_ISSUE",
-    "acceptedTypes": [["bug"]],
-    "acceptedComponents": [["cli"], []],
+    "acceptedTypes": ["bug"],
+    "acceptedComponents": ["cli", null],
     "needsReview": true,
     "split": "heldout",
     "reviewedBy": "YOUR_NAME"
@@ -300,8 +303,9 @@ Annotation format is a JSON array, using uPickle's optional-value encoding:
 ]
 ```
 
-This is a **format example**, not an annotation for any real issue. `[["bug"]]` accepts `Some("bug")`;
-`[[]]` accepts abstention; `[["cli"], []]` accepts either CLI or abstention.
+This is a **format example**, not an annotation for any real issue. With the pinned uPickle 4.4.3
+encoding, `["bug"]` accepts `Some("bug")`; `[null]` accepts abstention;
+`["cli", null]` accepts either CLI or abstention.
 
 ```bash
 sbt "demo/runMain triage4s.demo.Evaluation fixtures/evaluation/expected-local.json heldout"
