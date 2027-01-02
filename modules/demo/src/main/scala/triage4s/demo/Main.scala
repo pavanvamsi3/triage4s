@@ -25,7 +25,10 @@ object Main extends cask.MainRoutes:
     new SnapshotStore(Path.of(".")),
     () => provider.map(p => new Triage(p.client)),
     Taxonomy.copilotLens,
-    attempts = attempts
+    attempts = attempts,
+    tracing = Option.when(config.tracing.console)(
+      new RunTracing(provider.toOption.map(_.model), config.tracing.pricing)
+    )
   )
   Runtime.getRuntime.addShutdownHook(new Thread(() => {
     service.close()

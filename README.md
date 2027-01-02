@@ -59,6 +59,8 @@ Optional settings:
 | `TRIAGE_BIND_ADDRESS` | `127.0.0.1` | Where the dashboard listens: loopback, or `0.0.0.0` inside a container |
 | `TRIAGE_PROVIDER` | unset | An LLM4S provider section to use instead of OpenAI: `openai`, `anthropic`, `gemini` or `ollama` (see below) |
 | `TRIAGE_REQUESTS_PER_MINUTE` | unset | A local limit on model calls (1-10000), for a tight provider quota |
+| `TRACING_MODE` | off | Set to `console` for local, privacy-preserving classification trace lines and run summaries |
+| `TRACING_INPUT_USD_PER_MILLION` / `TRACING_OUTPUT_USD_PER_MILLION` | unset | Optional paired operator-supplied prices; no inferred or bundled rates |
 
 On macOS with Homebrew's keg-only JDK:
 
@@ -250,6 +252,10 @@ Inputs are untrusted text, never instructions to execute tools. The model has no
 The dashboard escapes source and model text and restricts requests to the local origin.
 API keys stay on the backend. Raw provider exchanges are disabled; raw SDK/provider exception logging
 is suppressed because it can include request data. The UI receives sanitized failures.
+
+Optional console tracing omits original issue IDs, raw issue content, reviewer data, prompts, response text,
+arbitrary model identifiers and exception details. See [local console tracing](docs/console-tracing.md) for
+coverage, retry accounting, cost limitations and privacy considerations.
 
 Local fixtures are stored at:
 

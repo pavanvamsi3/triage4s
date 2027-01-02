@@ -38,7 +38,8 @@ final class RunService(
     val taxonomy: Taxonomy,
     worker: ExecutorService = Executors.newSingleThreadExecutor(),
     /** Provider calls made so far; the difference across one issue is how many attempts it took (#91). */
-    attempts: () => Long = () => 0L
+    attempts: () => Long = () => 0L,
+    tracing: Option[RunTracing] = None
 ) extends AutoCloseable:
   private var sourceMode = "live"
   private var loaded = Vector.empty[Issue]
@@ -119,6 +120,7 @@ final class RunService(
             s"Recorded replay captured ${recording.capturedAt}; no model calls."
           )
           current = Some(run)
+          tracing.foreach(_.summary(run.id, "replay", selected.size, Vector.empty))
           run.json
         }
       else
@@ -134,7 +136,7 @@ final class RunService(
           Try(
             worker.submit(
               new Runnable:
-                override def run(): Unit = process(startedRun.id, selected, activeClassifier)
+                override def run(): Unit = process(startedRun.id, startedRun.mode, selected, activeClassifier)
             )
           ).toEither.left
             .map { e =>
@@ -145,28 +147,48 @@ final class RunService(
                     .map(_.copy(status = "error", error = Some("The run worker could not start.")))
                 )
               )
+              tracing.foreach(_.summary(startedRun.id, startedRun.mode, selected.size, Vector.empty))
               s"Could not start the run worker (${e.getClass.getSimpleName})."
             }
             .map(_ => startedRun.json)
         }
   }
 
-  private def process(id: String, issues: Vector[Issue], activeClassifier: Classifier): Unit =
-    issues.zipWithIndex.foreach { case (issue, index) =>
-      update(id, index, RunItem(issue, "running"))
-      val before = attempts()
-      val result = Try(activeClassifier.triage(issue.input, taxonomy)).toEither.left
-        .map(e => TriageError.ProviderFailure(s"Classifier failed (${e.getClass.getSimpleName})."))
-        .flatMap(identity)
-      val took = Some(attempts() - before).filter(_ > 1)
-      val item = result match
-        case Right(response) => RunItem(issue, statusFor(response), Some(response), attempts = took)
-        case Left(error)     => RunItem(issue, "error", error = Some(error.message), attempts = took)
-      update(id, index, item)
-    }
-    synchronized {
-      current = current.map(r => if r.id == id then r.copy(status = "completed") else r)
-    }
+  private def process(id: String, mode: String, issues: Vector[Issue], activeClassifier: Classifier): Unit =
+    var traceInterrupted = false
+    def observeTraceInterrupt(): Unit =
+      traceInterrupted = true
+      Thread.interrupted() // a custom callback can throw without clearing the interrupt flag
+      ()
+    try
+      val spans = tracing.map(_ => Vector.newBuilder[TraceSpan])
+      issues.zipWithIndex.foreach { case (issue, index) =>
+        update(id, index, RunItem(issue, "running"))
+        val before = attempts()
+        val traceStarted = tracing.flatMap(_.tick(observeTraceInterrupt))
+        val result = Try(activeClassifier.triage(issue.input, taxonomy)).toEither.left
+          .map(e => TriageError.ProviderFailure(s"Classifier failed (${e.getClass.getSimpleName})."))
+          .flatMap(identity)
+        val after = attempts()
+        val took = Some(after - before).filter(_ > 1)
+        tracing.foreach { trace =>
+          val span = trace.span(id, index + 1, result, traceStarted, before, after, observeTraceInterrupt)
+          spans.foreach(_ += span)
+          trace.emit(span, observeTraceInterrupt)
+        }
+        val item = result match
+          case Right(response) => RunItem(issue, statusFor(response), Some(response), attempts = took)
+          case Left(error)     => RunItem(issue, "error", error = Some(error.message), attempts = took)
+        update(id, index, item)
+      }
+      tracing.foreach(_.summary(id, mode, issues.size, spans.get.result(), observeTraceInterrupt))
+      synchronized {
+        current = current.map(r => if r.id == id then r.copy(status = "completed") else r)
+      }
+    finally
+      // Existing close() is graceful and never interrupts work. An interrupted trace-only callback
+      // is observational; preserve the flag only once the run has reached its terminal state.
+      if traceInterrupted then Thread.currentThread().interrupt()
 
   private def statusFor(response: TriageResponse): String =
     if response.result.needsReview then "needs-review" else "suggested"
