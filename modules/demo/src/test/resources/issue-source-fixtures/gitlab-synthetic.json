@@ -1,0 +1,22 @@
+[
+  {
+    "id": 90007,
+    "iid": 7,
+    "title": "Synthetic CLI crash",
+    "description": "Launcher fails.\nUnicode 😀",
+    "state": "opened",
+    "confidential": false,
+    "labels": ["bug", "synthetic"],
+    "web_url": "https://gitlab.com/team/sample/-/issues/7"
+  },
+  {
+    "id": 90008,
+    "iid": 8,
+    "title": "Synthetic documentation",
+    "description": null,
+    "state": "closed",
+    "confidential": false,
+    "labels": [],
+    "web_url": "https://gitlab.com/team/sample/-/issues/8"
+  }
+]
