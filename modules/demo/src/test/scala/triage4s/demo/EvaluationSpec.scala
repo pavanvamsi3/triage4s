@@ -170,3 +170,101 @@ class EvaluationSpec extends AnyFunSuite:
     assert(typeRow("expected")("needsReview").bool == false)
     assert(report("missing").arr.map(_.str) == Seq("gone"))
     assert(!report.render().contains("Unclear request"))
+
+  private val syntheticTimestamp = "2026-09-13T21:00:00Z"
+
+  private def classified(id: String): RecordedIssue =
+    val in = input.copy(id = id, title = "CLI crashes", body = s"The launcher crashes on startup (case $id).")
+    val source = issue.copy(
+      input = in,
+      url = s"https://github.com/${GitHubSource.Repository}/issues/$id",
+      retrievedAt = syntheticTimestamp,
+      hash = Issue.hashInput(in)
+    )
+    val prediction = result.copy(
+      issueType = Some("bug"),
+      rationale = "An existing CLI operation fails.",
+      evidence =
+        Vector(Evidence("issueType", "body", "crashes on startup"), Evidence("component", "title", "CLI")),
+      needsReview = false,
+      reviewReasons = Vector.empty
+    )
+    RecordedIssue(source, TriageResponse(prediction, "test-only", None))
+
+  private def checkMetric(report: ujson.Value, key: String, count: Int, total: Int, fraction: Double): Unit =
+    assert(report(key)("count").num == count, key)
+    assert(report(key)("total").num == total, key)
+    assert(report(key)("fraction").num == fraction, key)
+
+  test("matches later acceptable type and component outcomes in the same prediction"):
+    val item = classified("1")
+    val annotation = expected.copy(
+      inputHash = item.issue.hash,
+      acceptedTypes = Vector(None, Some("bug")),
+      acceptedComponents = Vector(None, Some("cli")),
+      needsReview = false
+    )
+    val report = Evaluation
+      .score(
+        replay.copy(capturedAt = syntheticTimestamp, items = Vector(item)),
+        Vector(annotation),
+        "heldout"
+      )
+      .toOption
+      .get
+    assert(report("expected").num == 1)
+    assert(report("recorded").num == 1)
+    checkMetric(report, "typeAccuracy", 1, 1, 1.0)
+    checkMetric(report, "componentAccuracy", 1, 1, 1.0)
+    checkMetric(report, "reviewDecisionAccuracy", 1, 1, 1.0)
+    checkMetric(report, "exactMatch", 1, 1, 1.0)
+    assert(report("mismatches").arr.isEmpty)
+
+  test("scores only the requested split of a fully recorded mixed dataset"):
+    val items = (2 to 7).map(n => classified(n.toString)).toVector
+    def annotation(item: RecordedIssue, split: String) =
+      expected.copy(
+        id = item.issue.input.id,
+        inputHash = item.issue.hash,
+        acceptedTypes = Vector(Some("bug")),
+        acceptedComponents = Vector(Some("cli")),
+        needsReview = false,
+        split = split
+      )
+    val annotations = Vector(
+      annotation(items(0), "development"),
+      annotation(items(1), "heldout").copy(
+        acceptedTypes = Vector(Some("enhancement")),
+        acceptedComponents = Vector(Some("storage"))
+      ),
+      annotation(items(2), "development"),
+      annotation(items(3), "heldout").copy(acceptedComponents = Vector(Some("storage"))),
+      annotation(items(4), "heldout").copy(acceptedTypes = Vector(Some("enhancement"))),
+      annotation(items(5), "heldout").copy(needsReview = true)
+    )
+    val mixed = replay.copy(capturedAt = syntheticTimestamp, items = items)
+
+    val development = Evaluation.score(mixed, annotations, "development").toOption.get
+    assert(development("expected").num == 2)
+    assert(development("recorded").num == 2)
+    assert(development("missingResults").num == 0)
+    checkMetric(development, "typeAccuracy", 2, 2, 1.0)
+    checkMetric(development, "componentAccuracy", 2, 2, 1.0)
+    checkMetric(development, "reviewDecisionAccuracy", 2, 2, 1.0)
+    checkMetric(development, "exactMatch", 2, 2, 1.0)
+    assert(development("mismatches").arr.isEmpty)
+
+    val heldout = Evaluation.score(mixed, annotations, "heldout").toOption.get
+    assert(heldout("expected").num == 4)
+    assert(heldout("recorded").num == 4)
+    assert(heldout("missingResults").num == 0)
+    checkMetric(heldout, "typeAccuracy", 2, 4, 0.5)
+    checkMetric(heldout, "componentAccuracy", 2, 4, 0.5)
+    checkMetric(heldout, "reviewDecisionAccuracy", 3, 4, 0.75)
+    checkMetric(heldout, "exactMatch", 0, 4, 0.0)
+    val mismatches = heldout("mismatches").arr
+    assert(mismatches.map(_("id").str) == Seq("3", "5", "6", "7"))
+    assert(
+      mismatches.map(_("failed").arr.map(_.str).toSeq) ==
+        Seq(Seq("issueType", "component"), Seq("component"), Seq("issueType"), Seq("needsReview"))
+    )
